@@ -1,0 +1,52 @@
+# Progress (newest first)
+
+## 2026-12-27 — renamed and published
+
+- `sophie-allocation-research` is now `sophie-portfolio-research` (package `sophie_portfolio_research`, plugin `portfolio`): it covers funds and rotation too.
+  The engine `etf_alloc`, the tools and the datasets keep their names, so saved specs and runs still work.
+- Public on GitHub, starting from one commit; the earlier history is kept locally.
+- **Next:** a stricter research method before more studies. A `portfolio` extra in sophie-code is not added yet.
+
+## 2026-12-27 — more funds, dips, macro and SEC fund returns; local only
+
+- `universe.py`: 57 funds; new set `equities` (SPY, VTI, QQQ, ...). QQQM, VGK and AAXJ are in the panel but in no set.
+- `alloc.py`: selector `dip` (winners that just fell); `half_life` weighs recent days more in the skfolio estimates. Off by default: it did not help.
+- `macro.py`: dataset `etf_macro`, FRED series on the date they could be known. No study uses it yet.
+- `longhist.py`: dataset `long_history`, daily US stocks (1926), a 5-year Treasury (1962), gold (1975) and T-bills, for testing on older decades. Monthly
+  correlation with real funds 0.97 to 0.98. A dropped year (1975 read as 2075) was found by its test and fixed.
+- `nport.py`: dataset `fund_returns`, monthly returns of all US funds from SEC Form N-PORT (2019-07 on), closed funds included. One paced
+  request stream; it stops on HTTP 429.
+- `prospectus.py`: datasets `fund_years` (calendar-year returns 1994-2025, closed funds included) and `fund_fees` (fees, turnover, sales charge by filing,
+  late 2010 on), from the SEC's prospectus data. Yearly returns agree with `fund_returns`: median gap 0.05%.
+- The panel is now in the real data folder.
+
+**Known fault in the SEC data:** about 6% of share classes carry wrong returns in many months, one of them as if the sales charge came off every
+month. Use a fund's median class, not a single class.
+
+**Results so far:** no weighting, rotation (sectors and countries too) or trend design passed its rules, and neither did picking past fund winners. The
+Stanford stocks/bonds/gold rules were replicated exactly on 2006-2025 but did not pass on 1978-2005. Low
+fees and past return tell good funds from bad, but the best fifth only matches its index.
+
+**Verified:** 33 offline tests; extreme SEC fund returns checked against Yahoo.
+**Not done:** as below, except the panel.
+
+## 2026-12-27 — 0.1.0: first version, local only
+
+**What it has:** the fund panel (47 funds and T-bills), engine `etf_alloc` (seven weighting methods, momentum selection, trend
+filter, volatility target), the comparison report, three tools.
+
+**Verified**
+- 24 offline tests, including: later prices never change earlier weights; the simulation by hand; 60/40 as a strategy equals
+  60/40 as a benchmark.
+- Live download into a scratch folder: all 47 funds, no price problems found.
+- Study a01: five simple portfolios from 2000 agree with an earlier, separately written script to within 0.3 points a year at the
+  same trading lag, and with the same worst falls (month-end values).
+- All six skfolio and equal methods run on real prices from 2007. Mean-variance could not be solved in 2 of 233 months (no fund
+  expected to beat T-bills) and fell back to inverse volatility, as designed. Returns were not looked at.
+
+**Not done**
+- Not installed in SOPHIE, and no live conversation with her has tested the prompt text.
+- The panel is not in the real data folder yet: `python -m sophie_portfolio_research.panel` puts it there.
+- No study record, no viewer tab.
+
+**Next:** the first weighting study, with its rules written down first.

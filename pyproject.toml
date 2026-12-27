@@ -1,0 +1,33 @@
+[project]
+name = "sophie-portfolio-research"
+version = "0.1.0"
+description = "Portfolio and fund research for SOPHIE: ETFs and funds, allocation methods (skfolio), monthly rebalanced backtests against SPY and 60/40."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+# What this package imports itself. It runs with SOPHIE (sophie-code with its quant extra: pandas, pyarrow, duckdb,
+# the runner and the run store), plugin kit 1. sophie-code is NOT a dependency here (that would be a cycle); it is in
+# the dev group below.
+dependencies = ["skfolio>=1.18,<2", "yfinance>=0.2.50", "requests>=2.31"]
+
+[project.entry-points."sophie_code.plugins"]
+portfolio = "sophie_portfolio_research.plugin:load"
+
+[project.entry-points."sophie_code.quant_engines"]
+etf_alloc = "sophie_portfolio_research.engine:EtfAllocEngine"
+
+[dependency-groups]
+dev = ["sophie-code[quant]>=0.28.0", "pytest>=8"]
+
+[tool.uv.sources]
+sophie-code = { git = "https://github.com/haotianwudev/sophie-code" }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["sophie_portfolio_research"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
