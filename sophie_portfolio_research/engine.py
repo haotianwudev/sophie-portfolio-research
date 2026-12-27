@@ -11,11 +11,11 @@ from sophie_portfolio_research.universe import CASH, SETS, resolve
 
 DEFAULTS = {"universe": "core", "method": "equal", "weights": None, "select": {"by": "all"}, "lookback": 252, "half_life": 0,
             "max_weight": 1.0, "trend_months": 0, "vol_target": 0.0, "vol_lookback": 63, "max_leverage": 1.0,
-            "rebalance": "M", "lag": 1, "cost_bps": 5.0, "loan_spread_bps": 100.0, "account": 1_000_000.0,
+            "rebalance": "M", "lag": 1, "band": 0.0, "cost_bps": 5.0, "loan_spread_bps": 100.0, "account": 1_000_000.0,
             "benchmarks": {"SPY": {"SPY": 1.0}, "60/40": {"SPY": 0.6, "IEF": 0.4}}}
 # (lowest, highest) for the plain numbers
 RANGES = {"lookback": (20, 2520), "half_life": (0, 2520), "max_weight": (0.01, 1.0), "trend_months": (0, 36), "vol_target": (0.0, 1.0),
-          "vol_lookback": (20, 756), "max_leverage": (0.1, 3.0), "lag": (0, 21), "cost_bps": (0, 500),
+          "vol_lookback": (20, 756), "max_leverage": (0.1, 3.0), "lag": (0, 21), "band": (0.0, 0.5),
           "loan_spread_bps": (0, 2000), "account": (1, 1e12)}
 WHOLE = ("lookback", "trend_months", "vol_lookback", "lag")
 
@@ -32,6 +32,12 @@ def settle(params: dict) -> tuple[dict, list[str]]:
             errors.append(f"{k} must be a {'whole ' if k in WHOLE else ''}number from {lo} to {hi}, got {v!r}")
         elif k in WHOLE:
             p[k] = int(v)
+    costs = p["cost_bps"] if isinstance(p["cost_bps"], dict) else {"default": p["cost_bps"]}
+    if "default" not in costs or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 500
+                                     for v in costs.values()):
+        errors.append('cost_bps must be a number from 0 to 500, or {"default": 5, "EEM": 10, ...}')
+    elif isinstance(p["cost_bps"], dict):
+        p["cost_bps"] = {k if k == "default" else str(k).upper(): float(v) for k, v in costs.items()}
     if p["method"] not in alloc.METHODS:
         errors.append(f"method must be one of {', '.join(alloc.METHODS)}")
     if p["rebalance"] not in ("M", "Q"):
@@ -108,7 +114,7 @@ class EtfAllocEngine(Engine):
     def version(self) -> str:
         from importlib.metadata import version
 
-        return f"skfolio-{version('skfolio')}/1"
+        return f"skfolio-{version('skfolio')}/2"
 
     def available(self) -> tuple[bool, str]:
         import importlib.util
@@ -137,7 +143,8 @@ Dataset: `etf_bars` (etf_panel_sync builds it). Example:
 | vol_target | 0 | above 0: scale to this volatility a year, e.g. 0.10, over vol_lookback days (63) |
 | max_leverage | 1.0 | highest total weight with vol_target; above 1 borrows at T-bills + loan_spread_bps (100) |
 | rebalance, lag | "M", 1 | M or Q; days between deciding and trading |
-| cost_bps | 5 | per side, on what is traded |
+| band | 0 | above 0: skip a rebalance when no fund is further than this from its target, e.g. 0.03 |
+| cost_bps | 5 | per side, on what is traded; or by fund: {{"default": 5, "EEM": 10}} |
 | benchmarks | SPY, 60/40 (SPY/IEF) | {{name: {{symbol: weight}}}}, same days and costs |
 
 Sets:
@@ -174,7 +181,7 @@ Next: backtest(spec), then allocation_report(run_id) for the table beside SPY an
         px = wide[[*p["universe"], CASH]].dropna(subset=[CASH]).ffill(limit=5)
         px = px[px[p["universe"]].notna().any(axis=1)]
         start = pd.Timestamp(spec.start) if spec.start else px.index[0]
-        targets, unsolved, relaxed = {}, [], 0
+        targets, unsolved, relaxed, begun = {}, [], 0, None
         for decided, traded in alloc.schedule(px.index, p["rebalance"], p["lag"]):
             if traded < start:
                 continue
@@ -185,11 +192,12 @@ Next: backtest(spec), then allocation_report(run_id) for the table beside SPY an
                     raise RuntimeError(f"no fund could be held on {decided.date()}: prices stop inside the period")
                 continue
             targets[traded] = w
+            begun = begun or decided
             unsolved += [f"{decided.date()} {info['unsolved']}"] if "unsolved" in info else []
             relaxed += bool(info.get("cap_relaxed"))
         if not targets:
             raise RuntimeError("no month had enough history: start later or use a shorter lookback")
-        equity, log = alloc.simulate(px, targets, p["cost_bps"], p["loan_spread_bps"], p["account"])
+        equity, log = alloc.simulate(px, targets, p["cost_bps"], p["loan_spread_bps"], p["account"], p["band"])
         cash = px[CASH].reindex(equity.index)
         notes, warnings, bench, bench_metrics = [], [], {}, {}
         for name, weights in p["benchmarks"].items():
@@ -213,9 +221,13 @@ Next: backtest(spec), then allocation_report(run_id) for the table beside SPY an
         held = frame.gt(0)
         first = {s: held.index[held[s]][0] for s in frame if held[s].any()}
         ready = {s: px[s].first_valid_index() for s in p["universe"]}
-        late = [f"{s} {d.date()}" for s, d in sorted(ready.items(), key=lambda x: x[1]) if d > equity.index[0]]
+        warm = 0 if p["method"] == "fixed" else int(p["lookback"] * alloc.MIN_COVER)  # prices a fund needs before it can join
+        from_day = px.index[max(px.index.get_loc(begun) - warm, 0)]
+        late = [f"{s} {d.date()}" for s, d in sorted(ready.items(), key=lambda x: x[1]) if d > from_day]
         if late:
-            notes.append("prices begin after the run does for: " + ", ".join(late))
+            notes.append("joined after the run began, prices from: " + ", ".join(late))
+        if p["band"]:
+            notes.append(f"{int((log['traded'] == 0).sum())} of {len(log)} rebalances skipped by the band")
         never = [s for s in p["universe"] if s not in first]
         if never:
             notes.append("never held: " + ", ".join(never))
@@ -246,4 +258,4 @@ Next: backtest(spec), then allocation_report(run_id) for the table beside SPY an
             return None, "its prices stop inside the period"
         w = pd.Series(weights, dtype=float)
         trades = {begin: w, **{t: w for _, t in alloc.schedule(days, p["rebalance"], p["lag"]) if t > begin}}
-        return alloc.simulate(px, trades, p["cost_bps"], p["loan_spread_bps"], p["account"])[0], ""
+        return alloc.simulate(px, trades, p["cost_bps"], p["loan_spread_bps"], p["account"], p["band"])[0], ""

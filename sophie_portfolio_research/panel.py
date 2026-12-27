@@ -46,8 +46,10 @@ def finished_days(wide, now=None):
 
 
 def cash_index(yields, dates):
-    """An index that earns the T-bill yield (percent a year) known on the day before, over the calendar days passed."""
+    """An index that earns the T-bill rate (percent a year) known on the day before, over the calendar days passed. ^IRX is
+    quoted as a discount from face value on a 360-day year, so it is turned into the return on the price paid (13 weeks)."""
     y = yields.dropna().reindex(dates.union(yields.dropna().index)).ffill().reindex(dates).dropna() / 100.0
+    y = 365 * y / (360 - 91 * y)
     gap = y.index.to_series().diff().dt.days.fillna(0)
     return (1.0 + y.shift(1).fillna(0) * gap / 365.0).cumprod()
 

@@ -1,5 +1,17 @@
 # Progress (newest first)
 
+## 2026-12-27 — fixes and measures after an outside review
+
+- **T-bill return:** ^IRX is a discount rate on a 360-day year; it is now turned into the return on the price paid (+4 bp a year at 2%, +13 bp at 5%). It
+  reaches the data with the next sync; until then Sharpe ratios are too high by about 0.01 at most.
+- **Weights:** a day on which a fund has no price is left out, not counted as a 0% return. In the `core` set this touched one monthly decision since 2006.
+- **`cost_bps`** can differ by fund, `{"default": 5, "EEM": 10}`; **`band`** skips a rebalance when every fund is close to its target. Both off by default.
+- **Report:** lead on SPY, tracking risk, information ratio, t of the lead (Newey-West), Calmar, longest fall.
+- The note on late joiners now names every fund that was not there from the first decision.
+- Engine version `/2`: old runs are kept, a repeated spec runs again.
+
+**Verified:** 38 offline tests; risk parity on real prices gives the recorded figures.
+
 ## 2026-12-27 — renamed and published
 
 - `sophie-allocation-research` is now `sophie-portfolio-research` (package `sophie_portfolio_research`, plugin `portfolio`): it covers funds and rotation too.

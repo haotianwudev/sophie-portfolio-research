@@ -136,7 +136,7 @@ def decide(px, p, info: dict | None = None):
         if not names:
             return None
         names = SELECTORS[p["select"]["by"]](ends[names], p["select"])
-        rets = look[names].pct_change(fill_method=None).iloc[1:].fillna(0.0)
+        rets = look[names].pct_change(fill_method=None).iloc[1:].dropna()  # a made-up 0% day would look like calm
         rf = float((cash.iloc[-1] / cash.iloc[-len(look)]) ** (1 / (len(look) - 1)) - 1)
         cap = max(p["max_weight"], 1.0 / len(names))
         if cap > p["max_weight"] and p["method"] in CAPPED:
@@ -171,10 +171,11 @@ def schedule(dates, rebalance: str, lag: int):
 
 # ---- the simulation ----------------------------------------------------------------------------
 
-def simulate(px, targets: dict, cost_bps: float, loan_spread_bps: float = 100.0, account: float = 1.0):
+def simulate(px, targets: dict, cost_bps, loan_spread_bps: float = 100.0, account: float = 1.0, band: float = 0.0):
     """Daily account value from the day before the first trade. targets: {trade day: weights}. Trades happen at that
     day's close, so new weights earn from the next day; holdings drift in between; costs are on what is traded; cash
-    earns CASH and a loan pays CASH plus the spread. Returns (equity, per-trade table of turnover and cost)."""
+    earns CASH and a loan pays CASH plus the spread. cost_bps: a number, or {symbol: bps} with "default" for the rest.
+    band: when no fund is further than this from its target, the whole rebalance is skipped. Returns (equity, per-trade table of turnover and cost)."""
     import numpy as np
     import pandas as pd
 
@@ -183,7 +184,9 @@ def simulate(px, targets: dict, cost_bps: float, loan_spread_bps: float = 100.0,
     days = px.index[max(first - 1, 0):]
     r = px[names].pct_change(fill_method=None).reindex(days).fillna(0.0).to_numpy()
     rc = px["CASH"].pct_change(fill_method=None).reindex(days).fillna(0.0).to_numpy()
-    spread, cost_rate = loan_spread_bps / 1e4 / DAYS, cost_bps / 1e4
+    spread = loan_spread_bps / 1e4 / DAYS
+    bps = cost_bps if isinstance(cost_bps, dict) else {"default": cost_bps}
+    cost_rate = np.array([bps.get(n, bps["default"]) for n in names]) / 1e4
     hold, cash = np.zeros(len(names)), account
     values, log = [], []
     for i, day in enumerate(days):
@@ -194,10 +197,14 @@ def simulate(px, targets: dict, cost_bps: float, loan_spread_bps: float = 100.0,
         if w is not None:
             value = hold.sum() + cash
             want = w.reindex(names).fillna(0.0).to_numpy()
-            traded = np.abs(want * value - hold).sum()
-            cost = traded * cost_rate
-            hold = want * (value - cost)
-            cash = value - cost - hold.sum()
+            move = np.abs(want * value - hold)
+            if log and move.max() <= band * value:
+                move = move * 0.0
+            else:
+                cost = float((move * cost_rate).sum())
+                hold = want * (value - cost)
+                cash = value - cost - hold.sum()
+            traded, cost = move.sum(), float((move * cost_rate).sum())
             log.append({"date": day, "traded": traded / value, "cost": cost / value, "invested": float(want.sum())})
         values.append(hold.sum() + cash)
     return pd.Series(values, index=pd.DatetimeIndex(days, name="date")), pd.DataFrame(log)
@@ -205,8 +212,26 @@ def simulate(px, targets: dict, cost_bps: float, loan_spread_bps: float = 100.0,
 
 # ---- the numbers -------------------------------------------------------------------------------
 
+def mean_t(x) -> float | None:
+    """t of the mean of daily figures, allowing for days that move together (Newey-West, the usual lag for the length).
+    Not for overlapping multi-month outcomes: there it finds "significance" in noise about twice as often as it should."""
+    x = x.to_numpy(dtype=float)
+    n, e = len(x), x - x.mean()
+    lags = min(int(4 * (n / 100) ** (2 / 9)), n - 1)
+    var = (e @ e + 2 * sum((1 - k / (lags + 1)) * (e[k:] @ e[:-k]) for k in range(1, lags + 1))) / n
+    return float(x.mean() / math.sqrt(var / n)) if var > 1e-20 else None
+
+
+def longest_fall_years(equity) -> float:
+    """The longest time from a high until that high was passed again, or until the end."""
+    highs = equity.index[equity >= equity.cummax()]
+    ends = [*highs[1:], equity.index[-1]]
+    return max((b - a).days for a, b in zip(highs, ends, strict=True)) / 365.25
+
+
 def summary(equity, cash, spy=None) -> dict:
-    """Return a year, volatility, Sharpe and Sortino over T-bills, worst fall; beta and correlation to `spy`."""
+    """Return a year, volatility, Sharpe and Sortino over T-bills, worst fall and longest fall, Calmar (return over T-bills
+    against the worst fall); beside `spy`: beta, correlation, lead, tracking risk, information ratio and the lead's t."""
     r = equity.pct_change(fill_method=None).dropna()
     if len(r) < 2:
         return {}
@@ -217,9 +242,16 @@ def summary(equity, cash, spy=None) -> dict:
            "volatility": float(r.std(ddof=1) * math.sqrt(DAYS)),
            "sharpe_excess": float(ex.mean() / ex.std(ddof=1) * math.sqrt(DAYS)) if ex.std(ddof=1) > 0 else 0.0,
            "sortino_excess": float(ex.mean() / down * math.sqrt(DAYS)) if down > 0 else None,
-           "worst_fall": float((equity / equity.cummax() - 1).min())}
+           "worst_fall": float((equity / equity.cummax() - 1).min()),
+           "longest_fall_years": longest_fall_years(equity)}
+    out["calmar_excess"] = float(ex.mean() * DAYS / -out["worst_fall"]) if out["worst_fall"] < 0 else None
     if spy is not None:
         s = spy.pct_change(fill_method=None).reindex(r.index)
         if s.std(ddof=1) > 0 and r.std(ddof=1) > 0:
             out.update(beta_to_spy=float(r.cov(s) / s.var(ddof=1)), corr_to_spy=float(r.corr(s)))
+            lead = (r - s).dropna()
+            risk = float(lead.std(ddof=1) * math.sqrt(DAYS))
+            if risk > 1e-9:
+                out.update(lead_on_spy=float(lead.mean() * DAYS), tracking_risk=risk,
+                           information_ratio=float(lead.mean() * DAYS / risk), lead_t=mean_t(lead))
     return out

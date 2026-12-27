@@ -179,6 +179,7 @@ def test_bad_specs_are_refused_with_the_reason(home):
     assert "ZZZ" in problems(universe=["SPY", "ZZZ"])
     assert "max_weight works with" in problems(max_weight=0.3)
     assert "whole number" in problems(lag=1.5)
+    assert "cost_bps must be" in problems(cost_bps={"SPY": 3})
     assert "weights must be" in problems(method="fixed", universe="core")
     assert "unknown keys" in problems(select={"by": "momentum", "topp": 2})
     assert "more than 1" in problems(benchmarks={"x": {"SPY": 1.5}})
@@ -204,7 +205,9 @@ def test_todays_bar_waits_for_the_close_and_cash_uses_the_day_before():
     assert panel.finished_days(px, open_ + pd.Timedelta(hours=8)).index[-1] == last
     y = pd.Series([3.65, 7.30, 0.0], index=pd.to_datetime(["2021-01-01", "2021-01-04", "2021-01-05"]))
     c = panel.cash_index(y, y.index)
-    assert c.iloc[1] == pytest.approx(1 + 0.0365 * 3 / 365) and c.iloc[2] / c.iloc[1] == pytest.approx(1.0002)
+    earned = [365 * q / (360 - 91 * q) for q in (0.0365, 0.0730)]  # a bill at 3.65% discount returns 3.74%
+    assert earned[0] == pytest.approx(0.03735, abs=1e-5)
+    assert c.iloc[1] == pytest.approx(1 + earned[0] * 3 / 365) and c.iloc[2] / c.iloc[1] == pytest.approx(1 + earned[1] / 365)
 
 
 def test_summary_of_a_steady_curve():
@@ -215,6 +218,57 @@ def test_summary_of_a_steady_curve():
     assert s["sharpe_excess"] == pytest.approx(x.mean() / x.std() * math.sqrt(252))
     assert s["sortino_excess"] == pytest.approx(x.mean() / math.sqrt((x.clip(upper=0) ** 2).mean()) * math.sqrt(252))
     assert s["worst_fall"] == pytest.approx(-0.005)
+
+
+def test_the_lead_on_spy_and_the_longest_fall():
+    idx = pd.bdate_range("2020-01-01", periods=1500)
+    rng = np.random.default_rng(3)
+    s = pd.Series(rng.normal(0.0004, 0.01, 1500), index=idx)
+    lead = pd.Series(rng.normal(0.0004, 0.004, 1500), index=idx)
+    m = alloc.summary((1 + s + lead).cumprod(), pd.Series(1.0, index=idx), (1 + s).cumprod())
+    x = lead.iloc[1:]
+    assert m["information_ratio"] == pytest.approx(x.mean() / x.std() * math.sqrt(252))
+    assert m["lead_t"] == pytest.approx(x.mean() / x.std() * math.sqrt(len(x)), rel=0.15)  # independent days: near the plain t
+    same = alloc.summary((1 + s).cumprod(), pd.Series(1.0, index=idx), (1 + s).cumprod())
+    assert "information_ratio" not in same
+    eq = pd.Series([1, 2, 1, 1.5, 2.1, 2.0], index=pd.to_datetime(["2020-01-01", "2021-01-01", "2021-06-01", "2022-01-01", "2023-01-01",
+                                                                  "2023-02-01"]))
+    assert alloc.longest_fall_years(eq) == pytest.approx(2, abs=0.01)
+
+
+def test_mean_t_allows_for_days_that_move_together():
+    rng = np.random.default_rng(4)
+    z = pd.Series(np.repeat(rng.normal(0.1, 1, 400), 5))  # every figure five times: a fifth of the evidence
+    assert alloc.mean_t(z) < 0.75 * z.mean() / z.std() * math.sqrt(len(z))
+
+
+def test_a_band_skips_small_trades_and_costs_differ_by_fund():
+    idx = pd.bdate_range("2021-01-04", periods=5)
+    px = pd.DataFrame({"A": [100, 100, 102, 102, 150.0], "B": 50.0, CASH: 1.0}, index=idx)
+    half = pd.Series({"A": 0.5, "B": 0.5})
+    trades = {idx[1]: half, idx[2]: half, idx[4]: half}
+    _, log = alloc.simulate(px, trades, {"default": 10, "B": 100}, band=0.03)
+    assert log["traded"].iloc[0] == 1 and log["cost"].iloc[0] == pytest.approx(0.5 * 0.001 + 0.5 * 0.01)
+    assert log["traded"].iloc[1] == 0 and log["cost"].iloc[1] == 0 and log["traded"].iloc[2] > 0.1
+    pd.testing.assert_series_equal(alloc.simulate(px, trades, 7)[0], alloc.simulate(px, trades, {"default": 7})[0])
+
+
+def test_missing_days_are_left_out_not_counted_as_calm():
+    px = prices()
+    px.loc[px.index[-253:-248], "GLD"] = np.nan  # just inside MIN_COVER
+    got = alloc.decide(px, params(method="inverse_vol"))
+    pd.testing.assert_series_equal(got, alloc.decide(px.iloc[-248:], params(method="inverse_vol", lookback=247)))
+
+
+def test_the_note_names_every_fund_that_joined_late(home):
+    from sophie_code.quant import datasets
+    from sophie_code.quant.spec import Spec
+
+    f = panel.folder(home) / "bars.parquet"
+    d = pd.read_parquet(f)
+    d[(d["symbol"] != "GLD") | (d["date"] >= "2018-06-01")].to_parquet(f)  # before the first trade, too late to be in it
+    run = EtfAllocEngine(home).run(Spec("etf_alloc", "etf_bars", {"universe": SYMS}), datasets.get(home, "etf_bars"), None)
+    assert run.equity.index[0] > pd.Timestamp("2018-06-01") and any("joined after" in n and "GLD 2018-06-01" in n for n in run.notes)
 
 
 def test_sophie_finds_the_plugin_and_the_engine(tmp_path):

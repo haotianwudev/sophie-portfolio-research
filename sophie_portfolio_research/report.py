@@ -7,8 +7,11 @@ from sophie_portfolio_research.universe import CASH, FUNDS
 
 ROWS = [("return_a_year", "Return a year", "{:.1%}"), ("volatility", "Volatility", "{:.1%}"),
         ("sharpe_excess", "Sharpe (over T-bills)", "{:.2f}"), ("sortino_excess", "Sortino (over T-bills)", "{:.2f}"),
-        ("worst_fall", "Worst fall", "{:.0%}"), ("beta_to_spy", "Beta to SPY", "{:.2f}"),
-        ("corr_to_spy", "Correlation to SPY", "{:.2f}")]
+        ("worst_fall", "Worst fall", "{:.0%}"), ("longest_fall_years", "Longest fall, years", "{:.1f}"),
+        ("calmar_excess", "Calmar (over T-bills)", "{:.2f}"), ("beta_to_spy", "Beta to SPY", "{:.2f}"),
+        ("corr_to_spy", "Correlation to SPY", "{:.2f}"),
+        ("lead_on_spy", "Lead on SPY a year", "{:+.1%}"), ("tracking_risk", "Tracking risk", "{:.1%}"),
+        ("information_ratio", "Information ratio", "{:.2f}"), ("lead_t", "t of the lead", "{:.1f}")]
 
 
 def _table(curves: dict, cash, spy) -> list[str]:
