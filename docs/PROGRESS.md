@@ -1,5 +1,10 @@
 # Progress (newest first)
 
+## 2026-12-27 — an effect must still be alive
+
+- `evidence.verdict` drops a rule unless its lead is also positive in the later half of every place. Before, good early decades could carry a dead effect.
+- Second study with these tools: cutting the stock share when volatility is high (US from 1931, three regions from 1995). Dropped: no gain outside the US.
+
 ## 2026-12-27 — evidence.py: is a ranking rule better than luck?
 
 - Compares a rule with books that copy its sizes and holding times but pick at random; rank correlation with the next month; one pooled series over fresh places

@@ -86,7 +86,8 @@ def pool(places: dict):
 
 def verdict(places: dict, first_seen: float, trials: int) -> dict:
     """places: {name: monthly lead over random books, fresh data only}; first_seen: the lead a year where the rule was
-    found; trials: every rule sent to the fresh data. Grade before the checks on costs and overfitting."""
+    found; trials: every rule sent to the fresh data. A place counts only if its later half is
+    positive too, so an effect that has died cannot live on its early years. Grade before the checks on costs and overfitting."""
     from sophie_code.quant.metrics import dsr
 
     from sophie_portfolio_research.alloc import mean_t
@@ -94,8 +95,9 @@ def verdict(places: dict, first_seen: float, trials: int) -> dict:
     lead = {k: float(v.dropna().mean() * MONTHS) for k, v in places.items()}
     x = pool(places)
     d = dsr(x, trials)
-    sign = all(v > 0 for v in lead.values())
+    later = {k: float(v.dropna().iloc[len(v.dropna()) // 2:].mean() * MONTHS) for k, v in places.items()}
+    sign = all(v > 0 for v in (*lead.values(), *later.values()))
     third = all(v >= first_seen / 3 for v in lead.values())
     grade = "dropped" if not sign else "candidate" if third and d is not None and d >= 0.95 else "lead"
-    return {"grade": grade, "lead": lead, "pooled_lead": float(x.mean() * MONTHS), "pooled_t": mean_t(x), "dsr": d,
+    return {"grade": grade, "lead": lead, "later_half": later, "pooled_lead": float(x.mean() * MONTHS), "pooled_t": mean_t(x), "dsr": d,
             "a_third_everywhere": third, "months": len(x)}

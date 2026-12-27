@@ -62,6 +62,8 @@ def test_pool_counts_a_shared_month_once_and_the_grades():
     twice, once = ev.verdict({"a": a, "b": a}, 0.04, 2), ev.verdict({"a": a}, 0.04, 2)
     assert twice["pooled_t"] == pytest.approx(once["pooled_t"]) and once["grade"] == "candidate"
     assert ev.verdict({"a": a, "b": -a}, 0.04, 2)["grade"] == "dropped"
+    dead = a.where(a.index < a.index[300], a - a.iloc[300:].mean() - 0.0005)
+    assert dead.mean() > 0 and ev.verdict({"a": dead}, 0.04, 2)["grade"] == "dropped"  # nothing left in the later half
     assert ev.verdict({"a": a}, 0.30, 2)["grade"] == "lead"  # far below a third of what was first seen
     assert ev.verdict({"a": a}, 0.04, 2)["dsr"] > ev.verdict({"a": a}, 0.04, 200)["dsr"]
 
