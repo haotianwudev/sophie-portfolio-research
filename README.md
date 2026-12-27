@@ -14,6 +14,7 @@ each to hold, rebalance monthly, and compare with SPY and 60/40 after costs. Fre
 | The steps: select, weight, trend filter, volatility target; the simulation | `alloc.py` |
 | Engine `etf_alloc` for SOPHIE's `backtest`, `sweep` and `runs` | `engine.py` |
 | `allocation_report`: the run beside its benchmarks | `report.py` |
+| Is a ranking rule better than luck: random books, rank correlation, pooled verdict | `evidence.py` |
 | Tools `etf_panel_status`, `etf_panel_sync` (asks first), `allocation_report` | `plugin.py` |
 
 Weights come from [skfolio](https://github.com/skfolio/skfolio): equal, inverse volatility, risk parity, minimum variance,

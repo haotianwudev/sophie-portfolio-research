@@ -1,5 +1,12 @@
 # Progress (newest first)
 
+## 2026-12-27 — evidence.py: is a ranking rule better than luck?
+
+- Compares a rule with books that copy its sizes and holding times but pick at random; rank correlation with the next month; one pooled series over fresh places
+  with its t, deflated Sharpe and a grade. Not a SOPHIE tool yet; studies call it from Python.
+- **Verified:** made-up returns with a known edge and with none; a book by hand. First used on two industry rules: both beat random books on 1927-1963 and
+  on 21 countries, neither beat its simpler parent.
+
 ## 2026-12-27 — fixes and measures after an outside review
 
 - **T-bill return:** ^IRX is a discount rate on a 360-day year; it is now turned into the return on the price paid (+4 bp a year at 2%, +13 bp at 5%). It
