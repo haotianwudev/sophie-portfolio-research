@@ -1,5 +1,6 @@
-"""The research as the viewer's Portfolio tab shows it: the plan and trials pages of SOPHIE's own wiki (one copy, read
-there on every request) and the stored etf_alloc runs. Read-only. The pages are private: only their paths are here.
+"""A portfolio project as the viewer's Portfolio tab shows it: its plan and trials pages in SOPHIE's own wiki (the pages
+whose frontmatter says `project: <slug>` and whose name has the word plan or trials; one copy, read there on every request)
+and its stored etf_alloc runs. Read-only. The pages are private: nothing of them is here.
 
 What it relies on in the pages: the plan has one table whose first columns are Study, Question, Result, Grade and a section
 whose heading starts with "Status"; the trials page names each study's id (a02, b01b, ...) in its headings. A stored run
@@ -9,9 +10,6 @@ from __future__ import annotations
 
 import re
 
-PLAN = "how-to-develop/allocation-research-plan"
-TRIALS = "how-to-develop/trials-allocation-research"
-PAGES = {PLAN: "Plan and method", TRIALS: "All trials, with their rules"}
 STUDY = re.compile(r"\b[a-z]{1,2}\d{2}b?\b")
 COLUMNS = ("study", "question", "result", "grade")
 ENGINE = "etf_alloc"
@@ -27,9 +25,12 @@ def wiki():
     return WikiStore(root) if root else None
 
 
-def body(store, path: str) -> str:
-    page = store.get_page(path) if store is not None and path in PAGES else None
-    return page.body if page else ""
+def texts(store, project: str) -> tuple[str, str]:
+    """(plan, trials) of the project, "" for one it does not have."""
+    from sophie_code.projects.research import research_pages, role
+
+    found = {role(p.path): p.body for p in research_pages(store, project)} if project else {}
+    return found.get("plan", ""), found.get("trials", "")
 
 
 def _cells(line: str) -> list[str]:
@@ -87,20 +88,12 @@ def study_text(trials: str, ids: list[str]) -> str:
     return "\n".join(out).strip()
 
 
-def _store(home):
-    from pathlib import Path
-
-    from sophie_code.quant.home import QuantHome
+def runs(home, project: str = "") -> list[dict]:
     from sophie_code.quant.store import RunStore
 
-    root = Path(home) / "quant"
-    return RunStore(QuantHome(root=root, data_dir=root, qlib_python=root)) if (root / "runs.sqlite").is_file() else None
-
-
-def runs(home) -> list[dict]:
-    store = _store(home)
+    store = RunStore.open(home)
     out = []
-    for r in store.list(engine=ENGINE, limit=2000) if store else []:
+    for r in store.list(engine=ENGINE, limit=2000, project=project or None) if store else []:
         m, name = r["metrics"], r["spec"].get("name") or r["run_id"]
         spy = m.get("benchmark SPY") or {}
         first = STUDY.match(name)
@@ -113,10 +106,12 @@ def runs(home) -> list[dict]:
 
 def run(home, run_id: str) -> dict | None:
     """The run's report, and what 1 dollar became in it and in its benchmarks."""
+    from sophie_code.quant.store import RunStore
+
     from sophie_portfolio_research.report import report
     from sophie_portfolio_research.universe import CASH
 
-    store = _store(home)
+    store = RunStore.open(home)
     found = store.get(run_id) if store else None
     if not found or found["run_id"] != run_id or found["engine"] != ENGINE:
         return None

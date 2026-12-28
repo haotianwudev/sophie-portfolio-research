@@ -62,7 +62,7 @@ def load(ctx):
     from sophie_code.extensions.plugins import Plugin, needs, require_api
     from sophie_code.quant.home import QuantHome
 
-    require_api(1, "sophie-portfolio-research")
+    require_api(2, "sophie-portfolio-research")
     if not needs("duckdb", "skfolio"):
         return None
     home = QuantHome.from_settings(ctx.settings)

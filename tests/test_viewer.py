@@ -48,30 +48,32 @@ def wiki(tmp_path, monkeypatch):
     from sophie_code.extensions.wiki import WikiStore
 
     store = WikiStore(tmp_path / "sophie-wiki")
-    for path, text in ((program.PLAN, PLAN), (program.TRIALS, TRIALS), ("how-to-develop/other", "## Private\nNo.\n")):
+    for path, text in (("how-to-develop/mix-plan", PLAN), ("how-to-develop/trials-mix", TRIALS), ("how-to-develop/other", "## Private\nNo.\n")):
         store.write_page(path=path, title=path, body=text, page_type="synthesis", summary="s", labels=["SOPHIE"], topics=["t"],
-                         related=[], sources=[])
+                         related=[], sources=[], extra={} if path.endswith("other") else {"project": "mix"})
     monkeypatch.setattr(program, "wiki", lambda: store)
 
 
 def test_results_come_from_the_plan_and_new_studies_from_the_trials(wiki):
-    code, d = viewer.api("/api/portfolio", {}, None, None)
+    code, d = viewer.api("/api/portfolio", {"project": ["mix"]}, None, None)
     assert code == 200 and "All quiet." in d["status"] and "Results so far" not in d["status"]
     assert [(r["study"], r["ids"], r["grade"]) for r in d["results"]] == [
         ("**x02**", ["x02"], "dropped"), ("x03, x04", ["x03", "x04"], "lead"), ("joined", [], "lead"),
         ("x05", ["x05"], "no result yet"), ("z01", ["z01"], "no result yet")]
     assert d["results"][0]["question"] == "Does [[how-to-develop/other|it]] work?" and d["results"][-1]["question"] == "can it rank?"
-    assert len(d["pages"]) == 2 and d["runs"] == []
+    assert d["runs"] == [] and viewer.api("/api/portfolio", {"project": ["another"]}, None, None)[1]["results"] == []
+    own = viewer.project_studies(None, "mix")
+    assert own[0] == {"name": "x02", "status": "dropped", "note": "Does [[how-to-develop/other|it]] work?", "href": "/portfolio?project=mix&study=x02"}
+    assert [s["name"] for s in own] == ["x02", "x03, x04", "x05", "z01"]
 
 
 def test_a_study_shows_shared_rules_but_not_the_others_results(wiki):
-    text = viewer.api("/api/portfolio/study", {"id": ["x03,x04"]}, None, None)[1]["text"]
+    text = viewer.api("/api/portfolio/study", {"id": ["x03,x04"], "project": ["mix"]}, None, None)[1]["text"]
     assert "Shared rules." in text and "Four." in text and "Reading." in text and "Five." not in text and "z01" not in text
 
 
-def test_only_the_research_pages_and_known_ids_are_served(wiki, tmp_path):
-    assert viewer.api("/api/portfolio/page", {"path": [program.PLAN]}, None, None)[0] == 200
-    for route, qs in (("page", {"path": ["how-to-develop/other"]}), ("page", {}), ("study", {"id": ["q77"]}), ("study", {}),
+def test_only_known_studies_and_runs_are_served(wiki, tmp_path):
+    for route, qs in (("study", {"id": ["q77"], "project": ["mix"]}), ("study", {"id": ["x03"]}), ("study", {}),
                       ("run", {"id": ["../../etc"]}), ("run", {"id": ["0" * 12]}), ("nothing", {})):
         assert viewer.api(f"/api/portfolio/{route}", qs, tmp_path, None)[0] == 404, (route, qs)
 
@@ -79,7 +81,7 @@ def test_only_the_research_pages_and_known_ids_are_served(wiki, tmp_path):
 def test_without_the_wiki_the_tab_still_answers(monkeypatch):
     monkeypatch.setattr(program, "wiki", lambda: None)
     code, d = viewer.api("/api/portfolio", {}, None, None)
-    assert code == 200 and d == {"status": "", "results": [], "pages": [], "runs": []}
+    assert code == 200 and d == {"status": "", "results": [], "runs": []}
 
 
 def test_a_stored_run_is_listed_and_drawn_beside_its_benchmarks(wiki, tmp_path):
@@ -87,8 +89,9 @@ def test_a_stored_run_is_listed_and_drawn_beside_its_benchmarks(wiki, tmp_path):
     px = prices()
     panel.sync(h, fetch=lambda symbols: px[SYMS].assign(**{panel.TBILL: 2.0}), symbols=SYMS, now=NOW)
     runner.run_spec(h, {"name": "x02 SPY copy", "engine": "etf_alloc", "data": "etf_bars",
-                        "params": {"universe": ["SPY"], "method": "equal", "lookback": 63}})
-    d = viewer.api("/api/portfolio", {}, tmp_path, None)[1]
+                        "params": {"universe": ["SPY"], "method": "equal", "lookback": 63}}, project="mix")
+    assert viewer.api("/api/portfolio", {"project": ["another"]}, tmp_path, None)[1]["runs"] == []
+    d = viewer.api("/api/portfolio", {"project": ["mix"]}, tmp_path, None)[1]
     assert [(r["name"], r["study"]) for r in d["runs"]] == [("x02 SPY copy", "x02")]
     assert d["runs"][0]["return"] == pytest.approx(d["runs"][0]["spy_return"], abs=0.002)
     code, one = viewer.api("/api/portfolio/run", {"id": [d["runs"][0]["id"]]}, tmp_path, None)
@@ -101,5 +104,5 @@ def test_the_tab_uses_the_viewers_own_header():
     from sophie_code.extensions.viewer import tab_html
 
     t = viewer.tab()
-    page = tab_html(t.name, t.body(), active=t.path)
-    assert t.path == "/portfolio" and page.count("<header>") == 1 and "function mdRender(" not in viewer.BODY
+    page = tab_html(t.name, t.body(), active=t.path, kind=t.kind)
+    assert t.kind == "portfolio" and 'data-kind="portfolio"' in page and t.path == "/portfolio" and page.count("<header>") == 1 and "function mdRender(" not in viewer.BODY

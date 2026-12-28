@@ -1,5 +1,11 @@
 # Progress (newest first)
 
+## 2026-12-28 — 0.3.0: the Portfolio tab shows one project at a time
+
+- `ViewerTab(kind="portfolio")`: SOPHIE's project bar chooses the project. The plan and trials pages are found by their `project:` field,
+  not by a fixed name. Needs SOPHIE 0.29.0 (plugin kit 2). No engine change.
+- **Verified:** 51 tests against the current core; the tab in the real viewer.
+
 ## 2026-12-28 — 0.2.0: the viewer's Portfolio tab
 
 - `/portfolio` opens on the plan's status and the table of every study with its result and grade. A study shows its rules, its result and its stored
