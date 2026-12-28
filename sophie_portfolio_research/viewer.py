@@ -108,13 +108,18 @@ const open_ = q => { history.pushState(null, "", url(q)); show(); scrollTo(0, 0)
 // links inside the tab change the address without a reload, so Back and shared links work
 document.addEventListener("click", e => {
   const a = e.target.closest("a[href]");
-  if (!a || e.button || e.ctrlKey || e.metaKey || e.shiftKey || a.closest("header, #projbar") || new URL(a.href).pathname !== PAGE) return;
+  if (!a || !DATA || e.button || e.ctrlKey || e.metaKey || e.shiftKey || a.closest("header, #projbar") || new URL(a.href).pathname !== PAGE) return;
   e.preventDefault(); history.pushState(null, "", a.href); show(); $("detail").scrollTop = 0; scrollTo(0, 0);
 });
 addEventListener("popstate", show);
 (async () => {
   const all = await window.PROJECTS;
-  P = all.project || all.list[0] || null;
+  P = all.project;
+  if (!P && all.list.length) {  // several projects and none chosen: each has its own plan and results, so choose one
+    $("nav").textContent = "";
+    put(card(`<div class="label">Choose a project</div>` + all.list.map(p => `<div style="margin-top:10px"><a class="link" href="${PAGE}?project=${encodeURIComponent(p.slug)}"><strong>${esc(p.name)}</strong></a> ${statusBadge(p.state)}<div>${esc(p.outcome)}</div></div>`).join(""), "text"));
+    return;
+  }
   try { DATA = await get("/api/portfolio" + (P ? "?project=" + encodeURIComponent(P.slug) : "")); } catch (e) { put(`<div class="card err">${esc(e.message)}</div>`); return; }
   drawSide(); show();
 })();
