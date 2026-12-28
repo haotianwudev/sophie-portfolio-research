@@ -1,5 +1,10 @@
 # Progress (newest first)
 
+## 2026-12-28 — 0.4.0: tables from column lists
+
+- `RUN_COLUMNS` and `RESULT_COLUMNS`: a new figure is one line. The prompt names the nine research steps. Needs SOPHIE 0.30.0 (plugin kit 3).
+- **Verified:** the full suite; the real pages compared with 0.3.1, the same text and links.
+
 ## 2026-12-28 — 0.3.1: a fix from review
 
 - With several portfolio projects, "All projects" lists them to choose from; it used to show the first one under that name.

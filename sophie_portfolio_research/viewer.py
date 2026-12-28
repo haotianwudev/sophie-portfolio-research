@@ -50,18 +50,30 @@ const get = async url => { const r = await fetch(url).then(x => x.json()); if (r
 const put = html => { $("detail").innerHTML = html; };
 const card = (html, cls = "") => `<div class="card ${cls}">${html}</div>`;
 
-function runsTable(rows) {
-  const beside = (v, spy, f) => `<td class="num">${f(v)}</td><td class="num muted">${f(spy)}</td>`;
-  return `<div class="table-wrap"><table><thead><tr><th>run</th><th>from</th><th>to</th>${["return a year", "SPY", "Sharpe over T-bills", "SPY", "worst fall", "SPY", "volatility", "turnover a year"].map(h => `<th class="num">${h}</th>`).join("")}</tr></thead><tbody>` +
-    rows.map(r => `<tr><td>${link("run=" + r.id, esc(r.name))}</td><td>${esc(r.start)}</td><td>${esc(r.end)}</td>` +
-      beside(r.return, r.spy_return, pc) + beside(r.sharpe, r.spy_sharpe, n2) + beside(r.worst, r.spy_worst, v => pc(v, 0)) +
-      `<td class="num">${pc(r.volatility)}</td><td class="num">${pc(r.turnover, 0)}</td></tr>`).join("") + `</tbody></table></div>`;
-}
+const RUN_COLUMNS = [  // a new figure is one more line (the fields: api, "runs")
+  {name: "run", html: r => link("run=" + r.id, esc(r.name))},
+  {name: "from", html: r => esc(r.start)},
+  {name: "to", html: r => esc(r.end)},
+  {name: "return a year", num: true, html: r => pc(r.return)},
+  {name: "SPY", num: true, html: r => `<span class="muted">${pc(r.spy_return)}</span>`},
+  {name: "Sharpe over T-bills", num: true, html: r => n2(r.sharpe)},
+  {name: "SPY", num: true, html: r => `<span class="muted">${n2(r.spy_sharpe)}</span>`},
+  {name: "worst fall", num: true, html: r => pc(r.worst, 0)},
+  {name: "SPY", num: true, html: r => `<span class="muted">${pc(r.spy_worst, 0)}</span>`},
+  {name: "volatility", num: true, html: r => pc(r.volatility)},
+  {name: "turnover a year", num: true, html: r => pc(r.turnover, 0)},
+];
+const RESULT_COLUMNS = [
+  {name: "study", id: true, html: r => studyLink(r) ? link(studyLink(r), `<strong>${esc(r.study.replace(/\*/g, ""))}</strong>`) : md(r.study)},
+  {name: "question", html: r => md(r.question)},
+  {name: "result", html: r => md(r.result)},
+  {name: "grade", html: r => md(r.grade)},
+];
+const runsTable = rows => tableHtml(RUN_COLUMNS, rows);
 function resultsView() {
   if (!DATA.results.length) { put(card(`<span class="muted">The research pages were not found in SOPHIE's own wiki. The stored runs are under Backtest runs.</span>`)); return; }
-  const rows = DATA.results.map(r => `<tr><td class="id">${studyLink(r) ? link(studyLink(r), `<strong>${esc(r.study.replace(/\*/g, ""))}</strong>`) : md(r.study)}</td><td>${md(r.question)}</td><td>${md(r.result)}</td><td>${md(r.grade)}</td></tr>`).join("");
   put((DATA.status ? card(md(DATA.status), "text wraps") : "") +
-    card(`<div class="label">Results</div><div class="table-wrap"><table><thead><tr><th>study</th><th>question</th><th>result</th><th>grade</th></tr></thead><tbody>${rows}</tbody></table></div>`, "wraps"));
+    card(`<div class="label">Results</div>${tableHtml(RESULT_COLUMNS, DATA.results)}`, "wraps"));
 }
 async function studyView(id) {
   const own = P ? "&project=" + encodeURIComponent(P.slug) : "";

@@ -1,6 +1,6 @@
 [project]
 name = "sophie-portfolio-research"
-version = "0.3.1"
+version = "0.4.0"
 description = "Portfolio and fund research for SOPHIE: ETFs and funds, allocation methods (skfolio), monthly rebalanced backtests against SPY and 60/40."
 readme = "README.md"
 license = "MIT"
