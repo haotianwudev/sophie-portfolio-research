@@ -1,6 +1,6 @@
 [project]
 name = "sophie-portfolio-research"
-version = "0.1.0"
+version = "0.2.0"
 description = "Portfolio and fund research for SOPHIE: ETFs and funds, allocation methods (skfolio), monthly rebalanced backtests against SPY and 60/40."
 readme = "README.md"
 license = "MIT"
@@ -15,6 +15,9 @@ portfolio = "sophie_portfolio_research.plugin:load"
 
 [project.entry-points."sophie_code.quant_engines"]
 etf_alloc = "sophie_portfolio_research.engine:EtfAllocEngine"
+
+[project.entry-points."sophie_code.viewer_tabs"]
+portfolio = "sophie_portfolio_research.viewer:tab"
 
 [dependency-groups]
 dev = ["sophie-code[quant]>=0.28.0", "pytest>=8"]

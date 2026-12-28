@@ -15,6 +15,7 @@ each to hold, rebalance monthly, and compare with SPY and 60/40 after costs. Fre
 | Engine `etf_alloc` for SOPHIE's `backtest`, `sweep` and `runs` | `engine.py` |
 | `allocation_report`: the run beside its benchmarks | `report.py` |
 | Is a ranking rule better than luck: random books, rank correlation, pooled verdict | `evidence.py` |
+| The viewer's Portfolio tab: studies with their results, stored runs beside SPY | `viewer.py`, `program.py` |
 | Tools `etf_panel_status`, `etf_panel_sync` (asks first), `allocation_report` | `plugin.py` |
 
 Weights come from [skfolio](https://github.com/skfolio/skfolio): equal, inverse volatility, risk parity, minimum variance,
@@ -36,7 +37,7 @@ uv sync --group dev
 uv run pytest -q          # offline, made-up prices
 ```
 
-SOPHIE has no extra for it yet. To try it, from a clone beside sophie-code: `uv pip install -e ../sophie-portfolio-research --python .venv`
-(the next `uv sync` there removes it).
+SOPHIE installs it as her `portfolio` extra (sophie-code v0.28.56 on). To try a local change there, from a clone beside sophie-code:
+`uv pip install -e ../sophie-portfolio-research --python .venv` (the next `uv sync` there restores the locked version).
 
 Research code, not investment advice: no strategy tested with it has been accepted so far.

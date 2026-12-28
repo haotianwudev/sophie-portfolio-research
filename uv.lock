@@ -3575,35 +3575,6 @@ wheels = [
 ]
 
 [[package]]
-name = "sophie-portfolio-research"
-version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "requests" },
-    { name = "skfolio" },
-    { name = "yfinance" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "pytest" },
-    { name = "sophie-code", extra = ["quant"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "requests", specifier = ">=2.31" },
-    { name = "skfolio", specifier = ">=1.18,<2" },
-    { name = "yfinance", specifier = ">=0.2.50" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "pytest", specifier = ">=8" },
-    { name = "sophie-code", extras = ["quant"], git = "https://github.com/haotianwudev/sophie-code" },
-]
-
-[[package]]
 name = "sophie-code"
 version = "0.28.53"
 source = { git = "https://github.com/haotianwudev/sophie-code#0f17f52fceb5f04a325de461cde68eb7ee41b305" }
@@ -3628,6 +3599,35 @@ quant = [
     { name = "pyarrow" },
     { name = "pyyaml" },
     { name = "quantstats" },
+]
+
+[[package]]
+name = "sophie-portfolio-research"
+version = "0.2.0"
+source = { editable = "." }
+dependencies = [
+    { name = "requests" },
+    { name = "skfolio" },
+    { name = "yfinance" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "pytest" },
+    { name = "sophie-code", extra = ["quant"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "requests", specifier = ">=2.31" },
+    { name = "skfolio", specifier = ">=1.18,<2" },
+    { name = "yfinance", specifier = ">=0.2.50" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pytest", specifier = ">=8" },
+    { name = "sophie-code", extras = ["quant"], git = "https://github.com/haotianwudev/sophie-code" },
 ]
 
 [[package]]

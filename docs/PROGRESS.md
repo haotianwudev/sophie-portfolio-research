@@ -1,5 +1,15 @@
 # Progress (newest first)
 
+## 2026-12-28 — 0.2.0: the viewer's Portfolio tab
+
+- `/portfolio` opens on the plan's status and the table of every study with its result and grade. A study shows its rules, its result and its stored
+  runs; a run shows its growth beside its benchmarks and `allocation_report`; the plan and trials pages open whole.
+- **One copy of the text:** `program.py` reads both pages from SOPHIE's own wiki on every request; nothing of them is in this repo. It serves those two
+  pages only. A study on the trials page that is not in the result table yet is listed as "no result yet".
+- No change to the engine, so stored runs stay valid.
+- **Verified:** 51 offline tests (6 new) against the current sophie-code; in the real viewer all studies and all 53 stored runs open.
+- SOPHIE installs the plugin as her `portfolio` extra from sophie-code v0.28.56 on, which also turns on its three tools.
+
 ## 2026-12-27 — an effect must still be alive
 
 - `evidence.verdict` drops a rule unless its lead is also positive in the later half of every place. Before, good early decades could carry a dead effect.
