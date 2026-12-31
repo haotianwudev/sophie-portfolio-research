@@ -6,7 +6,7 @@ from __future__ import annotations
 PROMPT = """## Asset allocation (ETFs and funds)
 How much of each fund to hold, compared with SPY and 60/40. Use this for ETF or fund mixes, risk parity, trend or
 momentum across funds; choosing single stocks is factor research.
-A new idea follows the nine research steps (`research/rules` in your own wiki): the question, how others did it, the choice and the data
+A new idea follows the research steps (`research/rules` in your own wiki): the question, how others did it, the choice and the data
 check come first, in the project's plan and methods pages. The order below is for one backtest.
 Order: `etf_panel_status` (sync if missing or old) -> `backtest_guide("etf_alloc")` -> `backtest` with engine etf_alloc on
 data etf_bars -> `allocation_report(run_id)`, and answer from that table, always beside its benchmarks.
