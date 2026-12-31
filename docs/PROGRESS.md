@@ -1,5 +1,11 @@
 # Progress (newest first)
 
+## 2026-12-31 — the prompt no longer counts the research steps
+
+- The prompt says "the research steps", not "nine": the list and its count live in the core (`projects/steps.py`). No engine change.
+- **Verified:** the full suite against the current core.
+- **Next:** nothing open here.
+
 ## 2026-12-28 — 0.4.0: tables from column lists
 
 - `RUN_COLUMNS` and `RESULT_COLUMNS`: a new figure is one line. The prompt names the nine research steps. Needs SOPHIE 0.30.0 (plugin kit 3).
